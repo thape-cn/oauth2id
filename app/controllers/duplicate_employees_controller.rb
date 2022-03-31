@@ -15,10 +15,10 @@ class DuplicateEmployeesController < ApplicationController
         csv_res = CSV.generate do |csv|
           csv << ['chinese_name', 'clerk_code', 'account_counts', 'locked_at']
           @profiles.each_with_index do |p, index|
-            duplicate_profiles = @duplicate_profiles_by_identity.fetch([p.chinese_name, p.clerk_code], [])
+            duplicate_profiles = @duplicate_profiles_by_clerk_code.fetch(p.clerk_code, [])
 
             values = []
-            values << p.chinese_name
+            values << duplicate_profiles.map(&:chinese_name).join(';')
             values << p.clerk_code
             values << duplicate_profiles.collect { |profile| profile.user.username }.join(';')
             values << duplicate_profiles.collect { |profile| profile.user.locked_at&.to_date }.join(';')
@@ -75,15 +75,15 @@ class DuplicateEmployeesController < ApplicationController
     def set_profiles
       profiles = policy_scope(Profile)
       @profiles = profiles
-        .select('chinese_name, clerk_code, COUNT(user_id) account_counts')
-        .group(:chinese_name, :clerk_code)
+        .select('clerk_code, COUNT(user_id) account_counts')
+        .group(:clerk_code)
         .having('count(user_id) > 1')
         .where.not(clerk_code: [nil, ''])
         .order('account_counts DESC, clerk_code DESC')
 
-      @duplicate_profiles_by_identity = profiles.includes(:user)
+      @duplicate_profiles_by_clerk_code = profiles.includes(:user)
         .where(clerk_code: @profiles.map(&:clerk_code))
-        .group_by { |profile| [profile.chinese_name, profile.clerk_code] }
+        .group_by(&:clerk_code)
     end
 
     def merge_user_into(main_user, merge_user)

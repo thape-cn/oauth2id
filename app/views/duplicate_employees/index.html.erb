@@ -34,11 +34,14 @@
             </thead>
             <tbody>
               <% @profiles.each_with_index do |p, index| %>
-                <% identity = [p.chinese_name, p.clerk_code] %>
-                <% duplicate_profiles = @duplicate_profiles_by_identity.fetch(identity, []) %>
+                <% duplicate_profiles = @duplicate_profiles_by_clerk_code.fetch(p.clerk_code, []) %>
                 <tr>
                   <td><%= index %></td>
-                  <td><%= p.chinese_name %></td>
+                  <td>
+                    <% duplicate_profiles.each do |profile| %>
+                      <%= profile.chinese_name %>
+                    <% end %>
+                  </td>
                   <td><%= p.clerk_code %></td>
                   <td>
                     <% duplicate_profiles.each do |profile| %>
