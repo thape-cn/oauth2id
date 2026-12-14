@@ -9,7 +9,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
     @shared_kimi_api_keys = %w[shared-kimi-key-1 shared-kimi-key-2 shared-kimi-key-3]
   end
 
-  test 'sigma_agents encrypts the same credentials and agent settings as user_info with OpenCode access' do
+  test 'sigma_agents encrypts the shared OpenCode and VIPAI keys alongside user_info' do
     user = users(:user_eric)
     allow_opencode_access(user)
     user.profile.update!(kimi_api_key: 'profile-kimi-key', hide_agents_names: 'custom-agent')
@@ -25,17 +25,19 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_equal ['data'], response.parsed_body.keys
       refute_includes response.body, @shared_api_keys[:opencode_api_key]
+      refute_includes response.body, @shared_api_keys[:vipai_api_key]
       JSON.parse(AesEncryptDecrypt.decryption(response.parsed_body.fetch('data')))
     end
 
-    assert_equal expected, payload
-    assert_equal @shared_api_keys[:opencode_api_key], payload['opencode_api_key']
+    assert_equal expected.merge(@shared_api_keys.slice(:opencode_api_key, :vipai_api_key).stringify_keys), payload
+    assert_equal @shared_api_keys[:vipai_api_key], payload['vipai_api_key']
     assert_includes payload['hide_agents'], 'custom-agent'
   end
 
   test 'sigma_agents returns only profile keys without OpenCode access' do
     user = users(:user_demo)
-    user.profile.update!(kimi_api_key: 'profile-kimi-key')
+    user.profile.update!(kimi_api_key: 'profile-kimi-key', opencode_api_key: 'profile-opencode-key')
+    request_user_info(user)
 
     payload = stub_const(AesEncryptDecrypt, :KEY, '0123456789abcdef') do
       with_shared_credentials do
@@ -48,7 +50,8 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal user.email, payload['email']
     assert_equal ['profile-kimi-key'], payload['kimi_api_keys']
-    @shared_api_keys.each_key { |key| assert_nil payload[key.to_s], key.to_s }
+    assert_equal 'profile-opencode-key', payload['opencode_api_key']
+    @shared_api_keys.except(:opencode_api_key).each_key { |key| assert_nil payload[key.to_s], key.to_s }
   end
 
   { missing: nil, invalid_length: 'too-short' }.each do |name, key|
@@ -215,7 +218,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
       request_user_info(user, audience: audience)
 
-      @profile_api_keys.except(:kimi_api_key).each do |key, value|
+      @profile_api_keys.except(:kimi_api_key, :opencode_api_key).each do |key, value|
         assert_equal value, response.parsed_body[key.to_s], key.to_s
       end
       assert_equal [@profile_api_keys[:kimi_api_key]], response.parsed_body['kimi_api_keys']
@@ -229,7 +232,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
       request_user_info(user, audience: audience)
 
-      @shared_api_keys.each do |key, value|
+      @shared_api_keys.except(:opencode_api_key, :vipai_api_key).each do |key, value|
         assert_equal value, response.parsed_body[key.to_s], key.to_s
       end
       assert_equal @shared_kimi_api_keys, response.parsed_body['kimi_api_keys']
@@ -253,11 +256,10 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
     request_user_info(user)
 
-    @profile_api_keys.except(:kimi_api_key).each do |key, value|
+    @profile_api_keys.except(:kimi_api_key, :opencode_api_key).each do |key, value|
       assert_equal value, response.parsed_body[key.to_s], key.to_s
     end
     assert_equal [@profile_api_keys[:kimi_api_key], *@shared_kimi_api_keys.drop(1)], response.parsed_body['kimi_api_keys']
-    assert_equal @shared_api_keys[:vipai_api_key], response.parsed_body['vipai_api_key']
   end
 
   test 'user_info returns no shared api keys for other audiences even with an enabled application' do
@@ -331,6 +333,8 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :success
+    assert_nil response.parsed_body.fetch('opencode_api_key')
+    assert_nil response.parsed_body.fetch('vipai_api_key')
     refute response.parsed_body.key?('thape_sso_bearer_api_key')
   end
 
