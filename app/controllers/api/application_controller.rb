@@ -9,7 +9,7 @@ module API
     def sigma_agents
       return head :unauthorized unless request.headers['JWT-AUD'] == 'opencode'
 
-      render json: { data: AesEncryptDecrypt.encryption(user_info_payload.to_json) }
+      render json: { data: AesEncryptDecrypt.encryption(user_info_payload(include_encrypted_keys: true).to_json) }
     rescue AesEncryptDecrypt::Error
       render json: { error: 'encryption_failed' }, status: :internal_server_error
     end
@@ -20,7 +20,7 @@ module API
 
     private
 
-    def user_info_payload
+    def user_info_payload(include_encrypted_keys: false)
       u = current_user
       profile = u.profile
       has_access = %w[opencode CAD].include?(request.headers['JWT-AUD']) &&
@@ -37,7 +37,9 @@ module API
       {
         chinese_name: profile&.chinese_name || u.username,
         clerk_code: clerk_code,
-        opencode_api_key: profile&.opencode_api_key.presence || shared_credentials&.opencode_api_key,
+        opencode_api_key: if include_encrypted_keys
+                            profile&.opencode_api_key.presence || shared_credentials&.opencode_api_key
+                          end,
         kimi_api_keys: kimi_api_keys(profile, shared_credentials),
         hide_agents: hide_agents(u, profile),
         siliconflow_cn_api_key: profile&.siliconflow_cn_api_key.presence || shared_credentials&.siliconflow_cn_api_key,
@@ -45,7 +47,7 @@ module API
         exa_api_key: profile&.exa_api_key.presence || shared_credentials&.exa_api_key,
         deepseek_api_key: profile&.deepseek_api_key.presence || shared_credentials&.deepseek_api_key,
         cerebras_api_key: profile&.cerebras_api_key.presence || shared_credentials&.cerebras_api_key,
-        vipai_api_key: shared_credentials&.vipai_api_key,
+        vipai_api_key: include_encrypted_keys ? shared_credentials&.vipai_api_key : nil,
         email: u.email
       }
     end
