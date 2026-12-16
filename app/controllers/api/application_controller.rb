@@ -42,10 +42,14 @@ module API
                           end,
         kimi_api_keys: kimi_api_keys(profile, shared_credentials),
         hide_agents: hide_agents(u, profile),
-        siliconflow_cn_api_key: profile&.siliconflow_cn_api_key.presence || shared_credentials&.siliconflow_cn_api_key,
+        siliconflow_cn_api_key: if include_encrypted_keys
+                                 profile&.siliconflow_cn_api_key.presence || shared_credentials&.siliconflow_cn_api_key
+                               end,
         moonshot_api_key: profile&.moonshot_api_key.presence || shared_credentials&.moonshot_api_key,
         exa_api_key: profile&.exa_api_key.presence || shared_credentials&.exa_api_key,
-        deepseek_api_key: profile&.deepseek_api_key.presence || shared_credentials&.deepseek_api_key,
+        deepseek_api_key: if include_encrypted_keys
+                            profile&.deepseek_api_key.presence || shared_credentials&.deepseek_api_key
+                          end,
         cerebras_api_key: profile&.cerebras_api_key.presence || shared_credentials&.cerebras_api_key,
         vipai_api_key: include_encrypted_keys ? shared_credentials&.vipai_api_key : nil,
         email: u.email
