@@ -2,6 +2,8 @@ require 'test_helper'
 require 'minitest/mock'
 
 class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
+  ENCRYPTED_API_KEYS = %i[opencode_api_key vipai_api_key siliconflow_cn_api_key deepseek_api_key].freeze
+
   setup do
     @profile_api_keys = %i[opencode_api_key kimi_api_key siliconflow_cn_api_key moonshot_api_key
                            exa_api_key deepseek_api_key cerebras_api_key].index_with { |key| "user-#{key}" }
@@ -9,7 +11,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
     @shared_kimi_api_keys = %w[shared-kimi-key-1 shared-kimi-key-2 shared-kimi-key-3]
   end
 
-  test 'sigma_agents encrypts the shared OpenCode and VIPAI keys alongside user_info' do
+  test 'sigma_agents includes encrypted-only shared keys with OpenCode access' do
     user = users(:user_eric)
     allow_opencode_access(user)
     user.profile.update!(kimi_api_key: 'profile-kimi-key', hide_agents_names: 'custom-agent')
@@ -24,19 +26,20 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :success
       assert_equal ['data'], response.parsed_body.keys
-      refute_includes response.body, @shared_api_keys[:opencode_api_key]
-      refute_includes response.body, @shared_api_keys[:vipai_api_key]
+      @shared_api_keys.slice(*ENCRYPTED_API_KEYS).each_value do |secret|
+        refute_includes response.body, secret
+      end
       JSON.parse(AesEncryptDecrypt.decryption(response.parsed_body.fetch('data')))
     end
 
-    assert_equal expected.merge(@shared_api_keys.slice(:opencode_api_key, :vipai_api_key).stringify_keys), payload
-    assert_equal @shared_api_keys[:vipai_api_key], payload['vipai_api_key']
+    assert_equal expected.merge(@shared_api_keys.slice(*ENCRYPTED_API_KEYS).stringify_keys), payload
     assert_includes payload['hide_agents'], 'custom-agent'
   end
 
   test 'sigma_agents returns only profile keys without OpenCode access' do
     user = users(:user_demo)
-    user.profile.update!(kimi_api_key: 'profile-kimi-key', opencode_api_key: 'profile-opencode-key')
+    profile_keys = @profile_api_keys.slice(*ENCRYPTED_API_KEYS)
+    user.profile.update!(profile_keys.merge(kimi_api_key: 'profile-kimi-key'))
     request_user_info(user)
 
     payload = stub_const(AesEncryptDecrypt, :KEY, '0123456789abcdef') do
@@ -50,8 +53,8 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal user.email, payload['email']
     assert_equal ['profile-kimi-key'], payload['kimi_api_keys']
-    assert_equal 'profile-opencode-key', payload['opencode_api_key']
-    @shared_api_keys.except(:opencode_api_key).each_key { |key| assert_nil payload[key.to_s], key.to_s }
+    profile_keys.each { |key, value| assert_equal value, payload.fetch(key.to_s), key.to_s }
+    @shared_api_keys.except(*profile_keys.keys).each_key { |key| assert_nil payload[key.to_s], key.to_s }
   end
 
   { missing: nil, invalid_length: 'too-short' }.each do |name, key|
@@ -218,11 +221,10 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
       request_user_info(user, audience: audience)
 
-      @profile_api_keys.except(:kimi_api_key, :opencode_api_key).each do |key, value|
+      @profile_api_keys.except(:kimi_api_key, *ENCRYPTED_API_KEYS).each do |key, value|
         assert_equal value, response.parsed_body[key.to_s], key.to_s
       end
       assert_equal [@profile_api_keys[:kimi_api_key]], response.parsed_body['kimi_api_keys']
-      assert_nil response.parsed_body['vipai_api_key']
       assert_equal "🔑#{user.profile.clerk_code}", response.parsed_body['clerk_code']
     end
 
@@ -232,7 +234,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
       request_user_info(user, audience: audience)
 
-      @shared_api_keys.except(:opencode_api_key, :vipai_api_key).each do |key, value|
+      @shared_api_keys.except(*ENCRYPTED_API_KEYS).each do |key, value|
         assert_equal value, response.parsed_body[key.to_s], key.to_s
       end
       assert_equal @shared_kimi_api_keys, response.parsed_body['kimi_api_keys']
@@ -256,7 +258,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
 
     request_user_info(user)
 
-    @profile_api_keys.except(:kimi_api_key, :opencode_api_key).each do |key, value|
+    @profile_api_keys.except(:kimi_api_key, *ENCRYPTED_API_KEYS).each do |key, value|
       assert_equal value, response.parsed_body[key.to_s], key.to_s
     end
     assert_equal [@profile_api_keys[:kimi_api_key], *@shared_kimi_api_keys.drop(1)], response.parsed_body['kimi_api_keys']
@@ -294,14 +296,14 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
     user = users(:user_eric)
     department = Department.create!(name: '天华集团-AI研究中心')
     user.position_users.find_by(main_position: true).position.update!(department: department)
-    user.profile.update!(kimi_api_key: 'user-kimi-key', deepseek_api_key: 'user-deepseek-key',
+    user.profile.update!(kimi_api_key: 'user-kimi-key', moonshot_api_key: 'user-moonshot-key',
                          hide_agents_names: ' bid-assistant, 7777, ,custom-agent ')
 
     request_user_info(user)
 
     assert_equal ['user-kimi-key'], response.parsed_body['kimi_api_keys']
-    assert_equal 'user-deepseek-key', response.parsed_body['deepseek_api_key']
-    @shared_api_keys.except(:deepseek_api_key).each_key do |key|
+    assert_equal 'user-moonshot-key', response.parsed_body['moonshot_api_key']
+    @shared_api_keys.except(:moonshot_api_key).each_key do |key|
       assert_nil response.parsed_body[key.to_s], key.to_s
     end
     assert_equal ['bid-assistant', '7777', 'custom-agent', 'scheme-assistant'], response.parsed_body['hide_agents']
@@ -333,8 +335,7 @@ class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :success
-    assert_nil response.parsed_body.fetch('opencode_api_key')
-    assert_nil response.parsed_body.fetch('vipai_api_key')
+    ENCRYPTED_API_KEYS.each { |key| assert_nil response.parsed_body.fetch(key.to_s), key.to_s }
     refute response.parsed_body.key?('thape_sso_bearer_api_key')
   end
 
