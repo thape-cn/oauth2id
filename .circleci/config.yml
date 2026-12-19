@@ -11,7 +11,7 @@ orbs:
 jobs:
   build: # our first job, named "build"
     docker:
-      - image: cimg/ruby:3.2.2-browsers
+      - image: cimg/ruby:3.3.14-browsers
 
     steps:
       - checkout # pull down our git code.
@@ -25,7 +25,7 @@ jobs:
 
   test:  # our next job, called "test"
     docker:
-      - image: cimg/ruby:3.2.2-browsers
+      - image: cimg/ruby:3.3.14-browsers
       - image: cimg/postgres:14.9
         environment:
           - POSTGRES_USER=circleci
