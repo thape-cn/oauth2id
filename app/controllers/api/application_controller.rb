@@ -52,6 +52,8 @@ module API
                           end,
         cerebras_api_key: profile&.cerebras_api_key.presence || shared_credentials&.cerebras_api_key,
         vipai_api_key: include_encrypted_keys ? shared_credentials&.vipai_api_key : nil,
+        skywalk_deepseek_key: include_encrypted_keys ? shared_credentials&.skywalk_deepseek_key : nil,
+        skywalk_kimi_key: include_encrypted_keys ? shared_credentials&.skywalk_kimi_key : nil,
         email: u.email
       }
     end

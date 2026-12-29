@@ -2,12 +2,15 @@ require 'test_helper'
 require 'minitest/mock'
 
 class ApiApplicationControllerTest < ActionDispatch::IntegrationTest
-  ENCRYPTED_API_KEYS = %i[opencode_api_key vipai_api_key siliconflow_cn_api_key deepseek_api_key].freeze
+  ENCRYPTED_API_KEYS = %i[opencode_api_key vipai_api_key siliconflow_cn_api_key deepseek_api_key
+                          skywalk_deepseek_key skywalk_kimi_key].freeze
 
   setup do
     @profile_api_keys = %i[opencode_api_key kimi_api_key siliconflow_cn_api_key moonshot_api_key
                            exa_api_key deepseek_api_key cerebras_api_key].index_with { |key| "user-#{key}" }
-    @shared_api_keys = (@profile_api_keys.keys - [:kimi_api_key] + [:vipai_api_key]).index_with { |key| "shared-#{key}" }
+    @shared_api_keys = (@profile_api_keys.keys - [:kimi_api_key] + ENCRYPTED_API_KEYS).uniq.index_with do |key|
+      "shared-#{key}"
+    end
     @shared_kimi_api_keys = %w[shared-kimi-key-1 shared-kimi-key-2 shared-kimi-key-3]
   end
 
