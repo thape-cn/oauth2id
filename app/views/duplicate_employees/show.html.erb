@@ -18,7 +18,7 @@
               <address>
                 <strong><%= user.profile.chinese_name %></strong><br>
                 <a href="mailto:<%= user.email -%>"><%= user.email -%></a>
-                <% user.profile&.custom_attributes&.each do |key, value| %>
+                <% user.profile&.display_attributes&.each do |key, value| %>
                   <% next if key == 'chinese_name' %>
                   <p class="m-0"><%= t("user.#{key}") -%>: <%= value -%></p>
                 <% end %>

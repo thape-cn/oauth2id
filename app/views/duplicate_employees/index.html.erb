@@ -34,19 +34,20 @@
             </thead>
             <tbody>
               <% @profiles.each_with_index do |p, index| %>
-                <% du = Profile.includes(:user).where(chinese_name: p.chinese_name, clerk_code: p.clerk_code) %>
+                <% identity = [p.chinese_name, p.clerk_code] %>
+                <% duplicate_profiles = @duplicate_profiles_by_identity.fetch(identity, []) %>
                 <tr>
                   <td><%= index %></td>
                   <td><%= p.chinese_name %></td>
                   <td><%= p.clerk_code %></td>
                   <td>
-                    <% du.each do |d| %>
-                      <%= link_to d.user.username, employee_path(d.user) %>
+                    <% duplicate_profiles.each do |profile| %>
+                      <%= link_to profile.user.username, employee_path(profile.user) %>
                     <% end %>
                   </td>
                   <td>
-                    <% du.each do |d| %>
-                      <%= d.user.locked_at&.to_date %>
+                    <% duplicate_profiles.each do |profile| %>
+                      <%= profile.user.locked_at&.to_date %>
                     <% end %>
                   </td>
                   <td>
