@@ -1,3 +1,5 @@
+require 'csv'
+
 class DuplicateEmployeesController < ApplicationController
   before_action :authenticate_user!
   before_action :authorize_profile
@@ -41,7 +43,7 @@ class DuplicateEmployeesController < ApplicationController
     scoped_users = policy_scope(User)
     merged_user_ids = []
 
-    User.transaction do
+    main_user_id = User.transaction do
       duplicate_users = scoped_users.joins(:profile)
         .where(profiles: { clerk_code: @clerk_code })
         .lock
@@ -53,10 +55,11 @@ class DuplicateEmployeesController < ApplicationController
         merge_user_into(main_user, merge_user)
         merged_user_ids << merge_user.id
       end
+      main_user.id
     end
 
     Rails.logger.info(
-      "duplicate_employee_merge actor_user_id=#{current_user.id} main_user_id=#{main_user.id} " \
+      "duplicate_employee_merge actor_user_id=#{current_user.id} main_user_id=#{main_user_id} " \
       "merged_user_ids=#{merged_user_ids.join(',')} clerk_code=#{@clerk_code}"
     )
     redirect_to duplicate_employee_path(id: @clerk_code), notice: I18n.t('ui.merge_success')

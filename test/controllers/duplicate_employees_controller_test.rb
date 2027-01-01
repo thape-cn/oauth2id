@@ -17,12 +17,27 @@ class DuplicateEmployeesControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
-  test 'ordinary users cannot access duplicate employee actions' do
+  test 'ordinary users cannot list duplicate employees' do
     sign_in @ordinary_user
 
     assert_raises(Pundit::NotAuthorizedError) { get duplicate_employees_url }
+  end
+
+  test 'ordinary users cannot export duplicate employees' do
+    sign_in @ordinary_user
+
     assert_raises(Pundit::NotAuthorizedError) { get report_duplicate_employees_url(format: :csv) }
+  end
+
+  test 'ordinary users cannot view duplicate employees' do
+    sign_in @ordinary_user
+
     assert_raises(Pundit::NotAuthorizedError) { get duplicate_employee_url(id: @clerk_code) }
+  end
+
+  test 'ordinary users cannot merge duplicate employees' do
+    sign_in @ordinary_user
+
     assert_raises(Pundit::NotAuthorizedError) do
       put duplicate_employee_url(id: @clerk_code), params: { main_user_id: @ordinary_user.id }
     end
@@ -42,6 +57,18 @@ class DuplicateEmployeesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='main_user_id'][value='#{@ordinary_user.id}']"
     assert_select "input[name='main_user_id'][value='#{@merge_user.id}']"
+  end
+
+  test 'admin report groups different names sharing a clerk code' do
+    @merge_user.profile.update!(chinese_name: 'Another Name')
+    sign_in @admin
+
+    get report_duplicate_employees_url(format: :csv)
+    assert_response :success
+
+    rows = CSV.parse(response.body, headers: true).select { |row| row['clerk_code'] == @clerk_code }
+    assert_equal 1, rows.size
+    assert_equal ['Another Name', 'Duplicate Employee'], rows.first[0].split(';').sort
   end
 
   test 'admin merge preserves disabled application grants' do
@@ -78,18 +105,16 @@ class DuplicateEmployeesControllerTest < ActionDispatch::IntegrationTest
     @ordinary_user.profile.update!(clerk_code: nil)
     @merge_user.profile.update!(clerk_code: nil)
 
-    assert_raises(ActiveRecord::RecordNotFound) do
-      put duplicate_employee_url(id: ' '), params: { main_user_id: @ordinary_user.id }
-    end
+    put duplicate_employee_url(id: ' '), params: { main_user_id: @ordinary_user.id }
+    assert_response :not_found
     assert User.exists?(@merge_user.id)
   end
 
   test 'merge rejects a main user outside the route clerk code' do
     sign_in @admin
 
-    assert_raises(ActiveRecord::RecordNotFound) do
-      put duplicate_employee_url(id: @clerk_code), params: { main_user_id: users(:user_demo).id }
-    end
+    put duplicate_employee_url(id: @clerk_code), params: { main_user_id: users(:user_demo).id }
+    assert_response :not_found
     assert User.exists?(@merge_user.id)
   end
 end
