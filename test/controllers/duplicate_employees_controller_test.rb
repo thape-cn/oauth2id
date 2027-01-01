@@ -59,6 +59,20 @@ class DuplicateEmployeesControllerTest < ActionDispatch::IntegrationTest
     assert UserSignInHistory.exists?(user_id: @ordinary_user.id, sign_in_ip: '8.8.8.8')
   end
 
+  test 'a disabled grant wins when both accounts have the same application' do
+    application = oauth_applications(:oauth_app_yxt_oauth2)
+    @ordinary_user.user_allowed_applications.create!(oauth_application: application, enable: true)
+    sign_in @admin
+
+    put duplicate_employee_url(id: @clerk_code), params: { main_user_id: @ordinary_user.id }
+
+    assert_redirected_to duplicate_employee_path(id: @clerk_code)
+    refute User.exists?(@merge_user.id)
+    grants = @ordinary_user.user_allowed_applications.where(oauth_application: application)
+    assert_equal 1, grants.count
+    assert_equal false, grants.first.enable
+  end
+
   test 'merge rejects blank clerk codes' do
     sign_in @admin
     @ordinary_user.profile.update!(clerk_code: nil)

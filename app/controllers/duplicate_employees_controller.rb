@@ -95,11 +95,11 @@ class DuplicateEmployeesController < ApplicationController
       end
       UserSignInHistory.where(user_id: merge_user.id).update_all(user_id: main_user.id)
       merge_user.user_allowed_applications.find_each do |allowed_application|
-        main_user.user_allowed_applications.find_or_create_by!(
+        retained_grant = main_user.user_allowed_applications.find_or_initialize_by(
           oauth_application_id: allowed_application.oauth_application_id
-        ) do |new_allowed_application|
-          new_allowed_application.enable = allowed_application.enable
-        end
+        )
+        retained_grant.enable = retained_grant.enable == true && allowed_application.enable == true
+        retained_grant.save! if retained_grant.new_record? || retained_grant.changed?
       end
       merge_user.destroy!
     end
