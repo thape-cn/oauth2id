@@ -38,10 +38,18 @@ cp config/database.yml.sample config/database.yml
 # or ask for master.key
 rm config/credentials.yml.enc
 export EDITOR=vim
-# paste credentials.yml.sample or skip
+# Generate and save a different value for every installation.
+bin/rails secret
+# In the editor, paste credentials.yml.sample (or start empty), then add the generated value as secret_key_base.
 bin/rails credentials:edit
 bin/rails test:all
 ```
+
+If an existing installation copied `secret_key_base` from `config/credentials.yml.sample`, rotate it immediately:
+
+1. Run `bin/rails secret` and replace `secret_key_base` through `bin/rails credentials:edit`.
+2. Deploy the updated credentials and restart every application instance.
+3. Require users to sign in again. Changing `secret_key_base` invalidates all existing session cookies.
 
 # Build & Run in docker mode
 
