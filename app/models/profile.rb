@@ -1,8 +1,8 @@
 class Profile < ApplicationRecord
   belongs_to :user
-  HIDDEN_ATTRIBUTES = %w[id user_id created_at updated_at].freeze
+  DISPLAY_ATTRIBUTES = %w[title gender phone clerk_code chinese_name].freeze
 
-  def custom_attributes
-    attributes.reject { |k,v| k.in? HIDDEN_ATTRIBUTES }
+  def display_attributes
+    attributes.slice(*DISPLAY_ATTRIBUTES)
   end
 end

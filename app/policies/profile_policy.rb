@@ -16,7 +16,19 @@ class ProfilePolicy < ApplicationPolicy
     end
   end
 
-  def show?
+  def index?
     user&.admin?
+  end
+
+  def report?
+    index?
+  end
+
+  def show?
+    index?
+  end
+
+  def update?
+    index?
   end
 end
