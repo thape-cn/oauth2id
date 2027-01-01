@@ -12,7 +12,6 @@ class JwtsController < ApplicationController
     exp_seconds = params[:exp_hours].to_i.hours
     payload = jwt_payload(exp_seconds, params[:aud])
     jwt = Warden::JWTAuth::TokenEncoder.new.call(payload)
-    Rails.logger.debug "jwt: #{jwt}"
     if @user.allowlisted_jwts.create(jti: payload['jti'], aud: payload['aud'], exp: Time.at(payload['exp']))
       flash[:jwt] = jwt
       redirect_to jwts_path, alert: t('.created', jwt: jwt)
