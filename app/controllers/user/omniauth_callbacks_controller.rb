@@ -3,7 +3,7 @@
 class User::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   def qiye_web
     user = User.from_omniauth(request.env['omniauth.auth'])
-    if user.present?
+    if user&.active_for_authentication?
       # Sign in first to trigger JWT dispatch, then perform side effects similar to SessionsController#create
       sign_in user, event: :authentication
 

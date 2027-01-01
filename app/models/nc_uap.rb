@@ -139,7 +139,10 @@ from nc6337.o2_docquit a
       user = profile&.user
       if user.present? && leave_company_date <= Date.today
         user.locked_at = leaved_company_date
-        user.save(validate: false)
+        user.save!(validate: false)
+        user.allowlisted_jwts.delete_all
+        user.access_tokens.where(revoked_at: nil).update_all(revoked_at: Time.current)
+        user.access_grants.where(revoked_at: nil).update_all(revoked_at: Time.current)
       end
     end
   end

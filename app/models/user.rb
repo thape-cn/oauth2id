@@ -55,6 +55,18 @@ class User < ApplicationRecord
     email
   end
 
+  def active_for_authentication?
+    !departed? && super
+  end
+
+  def inactive_message
+    departed? ? :locked : super
+  end
+
+  def departed?
+    profile&.leave_company_date.present? && profile.leave_company_date <= Date.current
+  end
+
   def expired_jwts
     allowlisted_jwts.where('exp <= ?', Time.now)
   end

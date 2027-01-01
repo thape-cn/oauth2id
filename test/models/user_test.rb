@@ -1,6 +1,37 @@
 require 'test_helper'
+require 'minitest/mock'
 
 class UserTest < ActiveSupport::TestCase
+  test 'HR departure remains inactive after the Devise lock expiry' do
+    user = users(:user_eric)
+    profiles(:eric_profile).update!(leave_company_date: 2.days.ago.to_date)
+    user.update_columns(locked_at: 2.days.ago)
+
+    refute user.reload.active_for_authentication?
+    assert_equal :locked, user.inactive_message
+  end
+
+  test 'HR departure revokes issued JWTs and OAuth credentials' do
+    user = users(:user_eric)
+    profile = profiles(:eric_profile)
+    user.allowlisted_jwts.create!(jti: SecureRandom.uuid, aud: 'test', exp: 1.day.from_now)
+    token = user.access_tokens.create!(application_id: oauth_applications(:oauth_app_test).id,
+                                       token: SecureRandom.hex(32), expires_in: 1.hour.to_i)
+    grant = user.access_grants.create!(application_id: oauth_applications(:oauth_app_test).id,
+                                       token: SecureRandom.hex(32), expires_in: 1.hour.to_i,
+                                       redirect_uri: 'https://oauth2id-test.test/callback')
+
+    NcUap.stub(:nc_leaved_users, [[profile.clerk_code, 2.days.ago.to_date.iso8601]]) do
+      NcUap.lock_leaved_users
+    end
+
+    assert profile.reload.leave_company_date.present?
+    refute user.reload.active_for_authentication?
+    assert_empty user.allowlisted_jwts
+    assert token.reload.revoked_at.present?
+    assert grant.reload.revoked_at.present?
+  end
+
   test 'User valid' do
     user_eric = users(:user_eric)
     assert user_eric.valid?
